@@ -1,0 +1,8 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../config/database.php';
+
+header('Content-Type: text/plain');
+
+echo 'KaryaPrabandhak Database Connected Successfully!';
