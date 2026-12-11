@@ -12,6 +12,28 @@ dist
 dist-ssr
 *.local
 
+# Environment secrets
+.env
+.env.*
+
+!.env.example
+
+# Dependencies
+/backend/vendor/
+/frontend/node_modules/
+/databse/*
+
+# Build files
+/frontend/dist/
+
+# IDE
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
@@ -22,5 +44,3 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-/vendor/
-/.env
