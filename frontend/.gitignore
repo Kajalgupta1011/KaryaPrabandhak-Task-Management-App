@@ -29,6 +29,8 @@ dist-ssr
 # IDE
 .vscode/
 .idea/
+.DS_Store
+Thumbs.db
 
 # OS files
 .DS_Store
