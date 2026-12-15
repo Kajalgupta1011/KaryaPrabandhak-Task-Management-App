@@ -72,74 +72,81 @@ class RefreshTokenRepository extends BaseRepository
     }
 
 
-public function rotateToken(
-    string $oldTokenHash,
-    string $newTokenHash,
-    string $newExpiresAt
-): array {
-    $this->database->beginTransaction();
+    public function rotateToken(
+        string $oldTokenHash,
+        string $newTokenHash,
+        string $newExpiresAt
+    ): array {
+        $this->database->beginTransaction();
 
-    try {
-        // Lock the existing token row during rotation.
-        $sql = "SELECT *
-                FROM refresh_tokens
-                WHERE token_hash = :token_hash
-                LIMIT 1
-                FOR UPDATE";
+        try {
+            // Lock the existing token row during rotation.
+            $sql = "SELECT
+            refresh_tokens.*,
+            users.role_id
+        FROM refresh_tokens
+        INNER JOIN users
+            ON users.id = refresh_tokens.user_id
+        WHERE refresh_tokens.token_hash = :token_hash
+        LIMIT 1
+        FOR UPDATE";
 
-        $statement = $this->database->prepare($sql);
-        $statement->execute([
-            'token_hash' => $oldTokenHash
-        ]);
+            $statement = $this->database->prepare($sql);
+            $statement->execute([
+                'token_hash' => $oldTokenHash
+            ]);
 
-        $oldToken = $statement->fetch();
+            $oldToken = $statement->fetch();
 
-        if (!$oldToken) {
+            if (!$oldToken) {
+                $this->database->commit();
+
+                return ['status' => 'invalid'];
+            }
+
+            // Detect reuse of an already revoked token.
+            if ($oldToken['revoked_at'] !== null) {
+                $this->revokeFamily($oldToken['family_id']);
+                $this->database->commit();
+
+                return ['status' => 'reuse_detected'];
+            }
+
+            // Check expiration.
+            if (strtotime($oldToken['expires_at']) <= time()) {
+                $this->database->commit();
+
+                return ['status' => 'expired'];
+            }
+
+            // Revoke the old token.
+            $this->revoke((int) $oldToken['id']);
+
+            // Create the replacement in the same token family.
+            $this->create(
+                (int) $oldToken['user_id'],
+                $newTokenHash,
+                $oldToken['family_id'],
+                $newExpiresAt
+            );
+
             $this->database->commit();
 
-            return ['status' => 'invalid'];
+            return [
+                'status' => 'rotated',
+                'user_id' => (int) $oldToken['user_id'],
+                'role' => (int) $oldToken['role_id'] === 1
+                    ? 'admin'
+                    : 'user'
+            ];
+
+        } catch (\Throwable $e) {
+            if ($this->database->inTransaction()) {
+                $this->database->rollBack();
+            }
+
+            throw $e;
         }
-
-        // Detect reuse of an already revoked token.
-        if ($oldToken['revoked_at'] !== null) {
-            $this->revokeFamily($oldToken['family_id']);
-            $this->database->commit();
-
-            return ['status' => 'reuse_detected'];
-        }
-
-        // Check expiration.
-        if (strtotime($oldToken['expires_at']) <= time()) {
-            $this->database->commit();
-
-            return ['status' => 'expired'];
-        }
-
-        // Revoke the old token.
-        $this->revoke((int) $oldToken['id']);
-
-        // Create the replacement in the same token family.
-        $this->create(
-            (int) $oldToken['user_id'],
-            $newTokenHash,
-            $oldToken['family_id'],
-            $newExpiresAt
-        );
-
-        $this->database->commit();
-
-        return [
-            'status' => 'rotated',
-            'user_id' => (int) $oldToken['user_id']
-        ];
-
-    } catch (\Throwable $e) {
-        if ($this->database->inTransaction()) {
-            $this->database->rollBack();
-        }
-
-        throw $e;
     }
-}
 
 }

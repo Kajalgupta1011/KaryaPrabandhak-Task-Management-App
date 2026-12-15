@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace App\Controllers;
 use App\Http\Request;
 use App\Services\TaskService;
-
+use App\Services\AuditLogService;
 class TaskController extends BaseController
 {
     private TaskService $taskService;
+    private AuditLogService $auditLogService;
 
-    public function __construct(TaskService $taskService)
-    {
+    public function __construct(
+        TaskService $taskService,
+        AuditLogService $auditLogService
+    ) {
         $this->taskService = $taskService;
+        $this->auditLogService = $auditLogService;
     }
 
     /**
@@ -81,11 +85,24 @@ class TaskController extends BaseController
 
         // Save task
         $taskId = $this->taskService->createTask($taskData);
+        $this->auditLogService->logActivity(
+            $userId,
+            'CREATE_TASK',
+            'TASK',
+            $taskId,
+            null,
+            [
+                'title' => $taskData['title'],
+                'status' => $taskData['status'],
+                'priority' => $taskData['priority'],
+            ]
+        );
 
         $this->success('Task created successfully.', [
             'task_id' => $taskId
         ], 201);
     }
+    
     public function updateTask(int $taskId, int $userId): never
     {
         // Check task ownership
@@ -103,6 +120,23 @@ class TaskController extends BaseController
         // Validate task data
         $taskData = $this->validateTaskData($data);
 
+        $this->auditLogService->logActivity(
+            $userId,
+            'UPDATE_TASK',
+            'TASK',
+            $taskId,
+            [
+                'title' => $existingTask['title'],
+                'status' => $existingTask['status'],
+                'priority' => $existingTask['priority'],
+            ],
+            [
+                'title' => $taskData['title'],
+                'status' => $taskData['status'],
+                'priority' => $taskData['priority'],
+            ]
+        );
+
         // Update task
         $this->taskService->updateTask(
             $taskId,
@@ -111,6 +145,48 @@ class TaskController extends BaseController
         );
 
         $this->success('Task updated successfully.');
+    }
+
+    public function updateTaskForAdmin(
+        int $taskId,
+        int $adminId
+    ): never {
+        $existingTask = $this->taskService->getTaskForAdmin($taskId);
+
+        if ($existingTask === null) {
+            $this->error('Task not found.', 404);
+        }
+
+        $data = Request::json();
+        $taskData = $this->validateTaskData($data);
+
+        $updated = $this->taskService->updateTaskForAdmin(
+            $taskId,
+            $taskData
+        );
+
+        if (!$updated) {
+            $this->error('Unable to update task.', 500);
+        }
+
+        $this->auditLogService->logActivity(
+            $adminId,
+            'ADMIN_UPDATE_TASK',
+            'TASK',
+            $taskId,
+            [
+                'title' => $existingTask['title'],
+                'status' => $existingTask['status'],
+                'priority' => $existingTask['priority'],
+            ],
+            [
+                'title' => $taskData['title'],
+                'status' => $taskData['status'],
+                'priority' => $taskData['priority'],
+            ]
+        );
+
+        $this->success('Task updated successfully by admin.');
     }
     public function deleteTask(int $taskId, int $userId): never
     {
@@ -126,7 +202,17 @@ class TaskController extends BaseController
         if (!$deleted) {
             $this->error('Unable to delete task.', 500);
         }
-
+        $this->auditLogService->logActivity(
+            $userId,
+            'DELETE_TASK',
+            'TASK',
+            $taskId,
+            [
+                'title' => $existingTask['title'],
+                'status' => $existingTask['status'],
+                'priority' => $existingTask['priority'],
+            ]
+        );
         $this->success('Task deleted successfully.');
     }
     private function validateTaskData(array $data): array
@@ -175,5 +261,17 @@ class TaskController extends BaseController
             'priority' => $priority,
             'due_date' => $dueDate,
         ];
+    }
+    /**
+     * Get all platform tasks for admin.
+     */
+    public function getAllTasksForAdmin(): never
+    {
+        $tasks = $this->taskService->getAllTasksForAdmin();
+
+        $this->success(
+            'All platform tasks retrieved successfully.',
+            ['tasks' => $tasks]
+        );
     }
 }

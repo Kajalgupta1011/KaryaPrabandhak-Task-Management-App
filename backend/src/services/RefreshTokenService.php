@@ -21,7 +21,7 @@ class RefreshTokenService
         $this->jwtService = $jwtService;
 
         $this->refreshTokenExpiry = (int) (
-            $_ENV['JWT_REFRESH_TOKEN_EXPIRY'] ?? 604800
+            $_ENV['JWT_REFRESH_TOKEN_EXPIRY'] ?? 2592000
         );
     }
 
@@ -82,7 +82,8 @@ class RefreshTokenService
 
         // Generate a new access token.
         $accessToken = $this->jwtService->generateAccessToken(
-            $result['user_id']
+            $result['user_id'],
+            $result['role']
         );
 
         return [
@@ -93,26 +94,34 @@ class RefreshTokenService
         ];
     }
 
-    public function logout(string $refreshToken): bool
-{
-    if (trim($refreshToken) === '') {
-        return false;
+    public function logout(string $refreshToken): int|false
+    {
+        if (trim($refreshToken) === '') {
+            return false;
+        }
+
+        $tokenHash = hash('sha256', $refreshToken);
+
+        $storedToken = $this->refreshTokenRepository->findByHash($tokenHash);
+
+        if (
+            $storedToken === null ||
+            $storedToken['revoked_at'] !== null ||
+            strtotime($storedToken['expires_at']) <= time()
+        ) {
+            return false;
+        }
+
+        $userId = (int) $storedToken['user_id'];
+
+        $revoked = $this->refreshTokenRepository->revoke(
+            (int) $storedToken['id']
+        );
+
+        if (!$revoked) {
+            return false;
+        }
+
+        return $userId;
     }
-
-    $tokenHash = hash('sha256', $refreshToken);
-
-    $storedToken = $this->refreshTokenRepository->findByHash($tokenHash);
-
-    if (
-        $storedToken === null ||
-        $storedToken['revoked_at'] !== null ||
-        strtotime($storedToken['expires_at']) <= time()
-    ) {
-        return false;
-    }
-
-    return $this->refreshTokenRepository->revoke(
-        (int) $storedToken['id']
-    );
-}
 }

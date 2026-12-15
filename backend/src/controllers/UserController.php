@@ -30,4 +30,13 @@ class UserController extends BaseController
             ['user' => $user]
         );
     }
+    public function getAllUsers(): never
+    {
+        $users = $this->userService->getAllUsers();
+
+        $this->success(
+            'Users retrieved successfully.',
+            ['users' => $users]
+        );
+    }
 }

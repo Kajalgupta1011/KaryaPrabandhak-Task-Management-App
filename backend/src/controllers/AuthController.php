@@ -8,18 +8,21 @@ use App\Http\Request;
 use App\Services\AuthService;
 use App\Services\RegistrationService;
 use RuntimeException;
-
+use App\Services\AuditLogService;
 class AuthController extends BaseController
 {
     private AuthService $authService;
     private RegistrationService $registrationService;
+    private AuditLogService $auditLogService;
 
     public function __construct(
         AuthService $authService,
-        RegistrationService $registrationService
+        RegistrationService $registrationService,
+        AuditLogService $auditLogService
     ) {
         $this->authService = $authService;
         $this->registrationService = $registrationService;
+        $this->auditLogService = $auditLogService;
     }
 
     public function login(): never
@@ -44,6 +47,14 @@ class AuthController extends BaseController
             $result = $this->authService->login(
                 $validatedData['email'],
                 $validatedData['password']
+            );
+            $this->auditLogService->logActivity(
+                (int) $result['user']['id'],
+                'USER_LOGIN',
+                'USER',
+                (int) $result['user']['id'],
+                null,
+                ['email' => $result['user']['email']]
             );
 
             $this->success('Login successful.', $result);
@@ -91,7 +102,17 @@ class AuthController extends BaseController
                 trim($validatedData['email']),
                 $validatedData['password']
             );
-
+            $this->auditLogService->logActivity(
+                $userId,
+                'USER_REGISTERED',
+                'USER',
+                $userId,
+                null,
+                [
+                    'name' => trim($validatedData['name']),
+                    'email' => trim($validatedData['email'])
+                ]
+            );
             $this->success(
                 'Registration successful.',
                 ['user_id' => $userId],

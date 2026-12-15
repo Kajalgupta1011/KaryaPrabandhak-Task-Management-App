@@ -28,6 +28,23 @@ class TaskRepository extends BaseRepository
 
         return $task ?: null;
     }
+    public function findByIdForAdmin(int $taskId): ?array
+    {
+        $sql = "SELECT *
+            FROM tasks
+            WHERE id = :id
+            LIMIT 1";
+
+        $statement = $this->database->prepare($sql);
+
+        $statement->execute([
+            ':id' => $taskId,
+        ]);
+
+        $task = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return $task ?: null;
+    }
 
     /**
      * Get all tasks belonging to a user.
@@ -89,6 +106,31 @@ class TaskRepository extends BaseRepository
             ':user_id' => $userId,
         ]);
     }
+
+    public function updateForAdmin(
+        int $taskId,
+        array $taskData
+    ): bool {
+        $sql = "UPDATE tasks
+            SET title = :title,
+                description = :description,
+                status = :status,
+                priority = :priority,
+                due_date = :due_date
+            WHERE id = :id";
+
+        $statement = $this->database->prepare($sql);
+
+        return $statement->execute([
+            ':title' => $taskData['title'],
+            ':description' => $taskData['description'],
+            ':status' => $taskData['status'],
+            ':priority' => $taskData['priority'],
+            ':due_date' => $taskData['due_date'],
+            ':id' => $taskId,
+        ]);
+    }
+    
     public function delete(int $taskId, int $userId): bool
     {
         $sql = "DELETE FROM tasks
@@ -160,5 +202,22 @@ class TaskRepository extends BaseRepository
 
         return (int) $statement->fetchColumn();
     }
+    /**
+     * Get all platform tasks with their owners' details.
+     */
+    public function findAllTasks(): array
+    {
+        $sql = "SELECT
+                tasks.*,
+                users.name AS owner_name,
+                users.email AS owner_email
+            FROM tasks
+            INNER JOIN users ON tasks.user_id = users.id
+            ORDER BY tasks.created_at DESC";
 
+        $statement = $this->database->prepare($sql);
+        $statement->execute();
+
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
 }

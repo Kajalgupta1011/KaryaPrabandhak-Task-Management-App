@@ -46,6 +46,20 @@ class TaskService extends BaseService
             $taskData
         );
     }
+
+    public function updateTaskForAdmin(
+        int $taskId,
+        array $taskData
+    ): bool {
+        return $this->taskRepository->updateForAdmin(
+            $taskId,
+            $taskData
+        );
+    }
+    public function getTaskForAdmin(int $taskId): ?array
+    {
+        return $this->taskRepository->findByIdForAdmin($taskId);
+    }
     public function deleteTask(int $taskId, int $userId): bool
     {
         return $this->taskRepository->delete($taskId, $userId);
@@ -82,5 +96,12 @@ class TaskService extends BaseService
                 'total_pages' => (int) ceil($totalTasks / $limit)
             ]
         ];
+    }
+    /**
+     * Get all tasks across the platform for admin.
+     */
+    public function getAllTasksForAdmin(): array
+    {
+        return $this->taskRepository->findAllTasks();
     }
 }

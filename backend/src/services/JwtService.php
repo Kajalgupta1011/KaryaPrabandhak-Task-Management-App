@@ -27,7 +27,7 @@ class JwtService
         }
 
         $this->accessTokenExpiry = (int) (
-            $_ENV['JWT_ACCESS_TOKEN_EXPIRY'] ?? 900
+            $_ENV['JWT_ACCESS_TOKEN_EXPIRY'] ?? 1800
         );
 
         $this->refreshTokenExpiry = (int) (
@@ -35,12 +35,15 @@ class JwtService
         );
     }
 
-    public function generateAccessToken(int $userId): string
-    {
+    public function generateAccessToken(
+        int $userId,
+        string $role = 'user'
+    ): string {
         return $this->generateToken(
             $userId,
             $this->accessTokenExpiry,
-            'access'
+            'access',
+            $role
         );
     }
 
@@ -56,7 +59,8 @@ class JwtService
     private function generateToken(
         int $userId,
         int $expiry,
-        string $type
+        string $type,
+        string $role = 'user'
     ): string {
         $issuedAt = time();
 
@@ -66,6 +70,10 @@ class JwtService
             'exp' => $issuedAt + $expiry,
             'type' => $type
         ];
+
+        if ($type === 'access') {
+            $payload['role'] = $role;
+        }
 
         return JWT::encode(
             $payload,

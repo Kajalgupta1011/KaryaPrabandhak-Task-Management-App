@@ -61,7 +61,20 @@ class UserRepository extends BaseRepository
 
         return (bool) $statement->fetchColumn();
     }
+    /**
+     * Retrieve all users for admin management.
+     */
+    public function findAll(): array
+    {
+        $sql = "SELECT id, name, email, role_id
+            FROM users
+            ORDER BY id DESC";
 
+        $statement = $this->database->prepare($sql);
+        $statement->execute();
+
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
     public function create(array $userData): int
     {
         $sql = "INSERT INTO users (name, email, password, role_id)

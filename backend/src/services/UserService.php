@@ -29,4 +29,8 @@ class UserService extends BaseService
     {
         return $this->userRepository->emailExists($email);
     }
+    public function getAllUsers(): array
+    {
+        return $this->userRepository->findAll();
+    }
 }
